@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wallet Pro | المحفظة السورية المتكاملة</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.rawgit.com/davidshimjs/qrcodejs/gh-pages/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        :root { 
+            --primary: #4f46e5; 
+            --primary-light: #818cf8;
+            --accent: #10b981; 
+            --danger: #f43f5e; 
+            --bg: #f8fafc; 
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #eff6ff; 
+            display: flex; 
+            justify-content: center; 
+            min-height: 100vh;
+        }
+
+        /* حاوية التطبيق الرئيسية */
+        .app-container { 
+            width: 100%; 
+            max-width: 430px; 
+            background: white; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            min-height: 100vh;
+        }
+
+        /* التصميم العلوي (Header) */
+        .hero-section { 
+            background: linear-gradient(135deg, var(--primary) 0%, #3730a3 100%);
+            padding: 30px 20px 60px; 
+            border-radius: 0 0 40px 40px; 
+            color: white; 
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(79, 70, 229, 0.2);
+        }
+
+        .balance-card { 
+            background: rgba(255, 255, 255, 0.15); 
+            backdrop-filter: blur(15px); 
+            padding: 25px; 
+            border-radius: 30px; 
+            margin-top: 20px;
+            border: 1px solid rgba(255,255,255,0.3);
+            animation: slideUp 0.6s ease-out;
+        }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .balance-amount { font-size: 34px; font-weight: 800; margin: 5px 0; letter-spacing: 1px; }
+
+        /* الأزرار والحقول */
+        .main-content { padding: 25px; flex-grow: 1; }
+
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+
+        .btn-pay { 
+            padding: 16px; border: none; border-radius: 20px; 
+            font-size: 15px; font-weight: 700; cursor: pointer; 
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: all 0.3s; color: white;
+        }
+
+        .btn-send { background: var(--accent); box-shadow: 0 8px 15px rgba(16, 185, 129, 0.2); }
+        .btn-scan { background: var(--primary); box-shadow: 0 8px 15px rgba(79, 70, 229, 0.2); }
+        .btn-pay:active { transform: scale(0.95); }
+
+        /* مدخلات الهاتف السورية */
+        .phone-input-container { 
+            display: flex; direction: ltr; background: #f1f5f9; 
+            border: 2px solid #e2e8f0; border-radius: 18px; overflow: hidden; margin-bottom: 15px; 
+        }
+        .country-code { background: #cbd5e1; padding: 15px 12px; font-weight: bold; color: #1e293b; }
+        .phone-field { flex: 1; padding: 15px; border: none; background: transparent; font-size: 17px; outline: none; }
+
+        /* سجل العمليات */
+        .history-section { margin-top: 35px; }
+        .history-title { font-size: 17px; font-weight: 800; color: #1e293b; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .txn-card { 
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: 15px; background: #fff; border-radius: 20px; 
+            margin-bottom: 12px; border: 1px solid #f1f5f9;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+        .txn-info h4 { font-size: 14px; color: #334155; }
+        .txn-info p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+        .txn-amt { font-weight: 800; font-size: 15px; }
+
+        #qrcode-container { background: white; padding: 12px; border-radius: 20px; display: inline-block; box-shadow: 0 10px 25px rgba(0,0,0,0.05); margin-bottom: 15px; }
+
+        .hidden { display: none !important; }
+        .auth-tab { display: flex; background: #f1f5f9; padding: 5px; border-radius: 15px; margin-bottom: 25px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 12px; cursor: pointer; font-weight: 600; background: transparent; color: #64748b; }
+        .tab-btn.active { background: white; color: var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="authPage" style="padding: 40px 25px; text-align: center;">
+        <div style="font-size: 50px; margin-bottom: 10px;">💎</div>
+        <h2 style="color: var(--primary); margin-bottom: 5px;">Wallet Pro</h2>
+        <p style="color: #64748b; margin-bottom: 30px; font-size: 14px;">محفظتك الرقمية الآمنة في سوريا</p>
+
+        <div class="auth-tab">
+            <button class="tab-btn active" onclick="switchAuth(true)">دخول</button>
+            <button class="tab-btn" onclick="switchAuth(false)">حساب جديد</button>
+        </div>
+
+        <div id="loginForm">
+            <div class="phone-input-container">
+                <span class="country-code">+963</span>
+                <input type="tel" id="lPhone" class="phone-field" placeholder="9xxxxxxxx">
+            </div>
+            <input type="password" id="lPin" style="width:100%; padding:16px; border-radius:18px; border:2px solid #e2e8f0; margin-bottom:20px;" placeholder="الرمز السري">
+            <button class="btn-pay btn-scan" style="width:100%" onclick="handleLogin()">تسجيل الدخول</button>
+        </div>
+
+        <div id="registerForm" class="hidden">
+            <input type="text" id="rName" style="width:100%; padding:16px; border-radius:18px; border:2px solid #e2e8f0; margin-bottom:15px;" placeholder="الاسم الكامل">
+            <div class="phone-input-container">
+                <span class="country-code">+963</span>
+                <input type="tel" id="rPhone" class="phone-field" placeholder="9xxxxxxxx">
+            </div>
+            <input type="password" id="rPin" style="width:100%; padding:16px; border-radius:18px; border:2px solid #e2e8f0; margin-bottom:20px;" placeholder="اختر رمز PIN">
+            <button class="btn-pay btn-send" style="width:100%" onclick="handleRegister()">إنشاء المحفظة</button>
+        </div>
+    </div>
+
+    <div id="mainPage" class="hidden">
+        <div class="hero-section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-weight: 800; letter-spacing: 1px;">WALLET PRO</span>
+                <span onclick="location.reload()" style="cursor: pointer; background: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 12px; font-size: 12px;">خروج 🚪</span>
+            </div>
+            <div class="balance-card">
+                <p style="font-size: 12px; opacity: 0.8; margin-bottom: 5px;">إجمالي الرصيد المتوفر</p>
+                <div id="vBalance" class="balance-amount">0.00</div>
+                <p id="vName" style="font-weight: 600; font-size: 15px;"></p>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div style="text-align: center;">
+                <div id="qrcode-container"><div id="qrcode"></div></div>
+                <p id="vPhone" style="direction:ltr; font-weight:800; color:var(--primary); font-size:18px; margin-bottom:20px;"></p>
+                
+                <div class="btn-group">
+                    <button class="btn-pay btn-send" onclick="openTransfer()">💸 إرسال</button>
+                    <button class="btn-pay btn-scan" onclick="startScanner()">📷 مسح QR</button>
+                </div>
+            </div>
+
+            <div class="history-section">
+                <div class="history-title">
+                    <span>النشاط الأخير</span>
+                    <span style="font-size:12px; color:var(--primary); cursor:pointer" onclick="loadHistory()">تحديث ↻</span>
+                </div>
+                <div id="txnHistory">
+                    <p style="text-align:center; color:#94a3b8; font-size:13px; margin-top:20px;">جاري تحميل العمليات...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // الرابط الخاص بك من موقع SheetDB
+    const API_URL = "https://sheetdb.io/api/v1/mz2zgo7kesrh1"; 
+    let user = null;
+
+    function switchAuth(isLogin) {
+        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+        document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+        document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (isLogin && i==0) || (!isLogin && i==1)));
+    }
+
+    async function handleLogin() {
+        const phone = document.getElementById('lPhone').value;
+        const pin = document.getElementById('lPin').value;
+        if(!phone || !pin) return Swal.fire('تنبيه', 'يرجى إدخال البيانات', 'warning');
+
+        Swal.fire({ title: 'جاري تسجيل الدخول...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+        try {
+            const res = await fetch(`${API_URL}/search?phone=${phone}&pin=${pin}`);
+            const data = await res.json();
+            if(data.length > 0) {
+                user = data[0];
+                Swal.close();
+                renderDashboard();
+            } else {
+                Swal.fire('خطأ', 'رقم الهاتف أو الرمز غير صحيح', 'error');
+            }
+        } catch(e) { Swal.fire('فشل الاتصال', 'تأكد من إعدادات API', 'error'); }
+    }
+
+    async function handleRegister() {
+        const name = document.getElementById('rName').value;
+        const phone = document.getElementById('rPhone').value;
+        const pin = document.getElementById('rPin').value;
+        if(!name || !phone || !pin) return Swal.fire('تنبيه', 'أكمل كافة الحقول', 'info');
+
+        Swal.fire({ title: 'جاري إنشاء الحساب...', didOpen: () => Swal.showLoading() });
+        try {
+            const check = await fetch(`${API_URL}/search?phone=${phone}`);
+            const exists = await check.json();
+            if(exists.length > 0) return Swal.fire('عذراً', 'هذا الرقم مسجل مسبقاً', 'error');
+
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ data: [{ phone, name, pin, balance: 1000 }] }) // رصيد هدية 1000
+            });
+            Swal.fire('مبروك!', 'تم إنشاء محفظتك بنجاح، سجل دخولك الآن', 'success');
+            switchAuth(true);
+        } catch(e) { Swal.fire('خطأ', 'تعذر التسجيل حالياً', 'error'); }
+    }
+
+    function renderDashboard() {
+        document.getElementById('authPage').classList.add('hidden');
+        document.getElementById('mainPage').classList.remove('hidden');
+        document.getElementById('vName').innerText = `أهلاً، ${user.name}`;
+        document.getElementById('vBalance').innerText = Number(user.balance).toLocaleString() + " ل.س";
+        document.getElementById('vPhone').innerText = "+963 " + user.phone;
+
+        document.getElementById('qrcode').innerHTML = "";
+        new QRCode(document.getElementById("qrcode"), { text: user.phone, width: 130, height: 130, colorDark: "#3730a3" });
+        loadHistory();
+    }
+
+    async function loadHistory() {
+        const container = document.getElementById('txnHistory');
+        try {
+            const res = await fetch(`${API_URL}?sheet=logs`);
+            const logs = await res.json();
+            const myLogs = logs.filter(l => l.sender == user.phone || l.receiver == user.phone).reverse().slice(0, 8);
+
+            if(myLogs.length === 0) {
+                container.innerHTML = '<p style="text-align:center; color:#94a3b8; font-size:13px; margin-top:20px;">لا توجد عمليات سابقة</p>';
+                return;
+            }
+
+            container.innerHTML = myLogs.map(log => {
+                const isOut = log.sender == user.phone;
+                return `
+                    <div class="txn-card">
+                        <div class="txn-info">
+                            <h4>${isOut ? 'إرسال إلى: ' + log.receiver : 'استلام من: ' + log.sender}</h4>
+                            <p>${log.date}</p>
+                        </div>
+                        <div class="txn-amt" style="color: ${isOut ? '#f43f5e' : '#10b981'}">
+                            ${isOut ? '-' : '+'}${Number(log.amount).toLocaleString()}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        } catch(e) { container.innerHTML = 'تعذر تحميل السجل حالياً'; }
+    }
+
+    async function openTransfer(prefilledPhone = "") {
+        const { value: formValues } = await Swal.fire({
+            title: 'تحويل أموال',
+            html: `<input id="swal-p" class="swal2-input" placeholder="رقم المستلم" value="${prefilledPhone}">` +
+                  `<input id="swal-a" type="number" class="swal2-input" placeholder="المبلغ">`,
+            confirmButtonText: 'تأكيد التحويل',
+            preConfirm: () => [document.getElementById('swal-p').value, document.getElementById('swal-a').value]
+        });
+
+        if (formValues) {
+            const [target, amount] = formValues;
+            if(Number(amount) <= 0 || !target) return;
+            if(Number(amount) > user.balance) return Swal.fire('رصيدك غير كافٍ', '', 'error');
+
+            Swal.fire({ title: 'جاري معالجة العملية...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            try {
+                const res = await fetch(`${API_URL}/search?phone=${target}`);
+                const receivers = await res.json();
+                if(receivers.length === 0) throw "المستلم غير مسجل في النظام";
+
+                // تحديث الأرصدة
+                await fetch(`${API_URL}/phone/${user.phone}`, { method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ data: { balance: Number(user.balance) - Number(amount) } }) });
+                await fetch(`${API_URL}/phone/${target}`, { method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ data: { balance: Number(receivers[0].balance) + Number(amount) } }) });
+
+                // تسجيل في السجل (Sheet2)
+                await fetch(`${API_URL}?sheet=logs`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ data: [{ sender: user.phone, receiver: target, amount: amount, date: new Date().toLocaleString('ar-EG'), type: 'transfer' }] })
+                });
+
+                user.balance -= Number(amount);
+                document.getElementById('vBalance').innerText = user.balance.toLocaleString() + " ل.س";
+                loadHistory();
+                Swal.fire('نجاح العملية', `تم تحويل ${amount} ل.س بنجاح`, 'success');
+            } catch(e) { Swal.fire('فشل التحويل', e.toString(), 'error'); }
+        }
+    }
+
+    function startScanner() {
+        Swal.fire({
+            title: 'امسح كود المستلم',
+            html: '<div id="reader"></div>',
+            showCancelButton: true,
+            cancelButtonText: 'إلغاء',
+            didOpen: () => {
+                const scanner = new Html5Qrcode("reader");
+                scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+                    scanner.stop().then(() => { Swal.close(); openTransfer(text); });
+                });
+            },
+            willClose: () => { /* إيقاف الكاميرا عند الإغلاق */ }
+        });
+    }
+</script>
+</body>
+</html>
